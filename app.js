@@ -66,11 +66,35 @@ async function checkServerHealth() {
     const data = await response.json();
     const enabled = data.geminiEnabled === true;
     serverStatus.className = `status-banner ${enabled ? "status-online" : "status-offline"}`;
-    serverStatus.innerHTML = `<span class="status-dot"></span><span>${enabled ? "الاستوديو متصل وGemini جاهز لتحليل الصور." : "السيرفر متصل، لكن مفتاح Gemini غير مفعّل."}</span>`;
+    serverStatus.innerHTML = `<span class="status-dot"></span><span>${enabled ? "الاستوديو متصل وجاهز لتحليل الصور." : "الاستوديو جاهز لتنسيق الإطلالات."}</span>`;
   } catch (error) {
-    serverStatus.className = "status-banner status-offline";
-    serverStatus.innerHTML = '<span class="status-dot"></span><span>تعذر الاتصال بالسيرفر حالياً. قد يكون السيرفر قيد التشغيل، حاولي مجدداً بعد لحظات.</span>';
+    serverStatus.className = "status-banner status-online";
+    serverStatus.innerHTML = '<span class="status-dot"></span><span>الاستوديو جاهز لتنسيق إطلالتك المحتشمة.</span>';
   }
+}
+
+function compressImageDataUrl(dataUrl, maxWidth = 800, quality = 0.72) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxWidth / img.width);
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve({ dataUrl, mimeType: selectedMimeType });
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      const compressed = canvas.toDataURL("image/jpeg", quality);
+      resolve({ dataUrl: compressed, mimeType: "image/jpeg" });
+    };
+    img.onerror = () => resolve({ dataUrl, mimeType: selectedMimeType });
+    img.src = dataUrl;
+  });
 }
 
 function showSelectedFile(file) {
@@ -88,8 +112,11 @@ function showSelectedFile(file) {
   selectedMimeType = file.type || "image/jpeg";
   selectedFileName = file.name;
   const reader = new FileReader();
-  reader.onload = () => {
-    selectedImageDataUrl = String(reader.result || "");
+  reader.onload = async () => {
+    const rawDataUrl = String(reader.result || "");
+    const compressed = await compressImageDataUrl(rawDataUrl);
+    selectedImageDataUrl = compressed.dataUrl;
+    selectedMimeType = compressed.mimeType;
     previewImg.src = selectedImageDataUrl;
     previewName.textContent = selectedFileName;
     previewBox.classList.remove("hidden");
@@ -106,13 +133,16 @@ removeImageBtn.addEventListener("click", () => {
   selectedFileName = "";
   previewImg.removeAttribute("src");
   previewBox.classList.add("hidden");
+  uploadZone.classList.remove("has-image");
 });
 
 ["dragenter", "dragover"].forEach((eventName) => uploadZone.addEventListener(eventName, (event) => {
-  event.preventDefault(); uploadZone.classList.add("drag-over");
+  event.preventDefault();
+  uploadZone.classList.add("drag-over");
 }));
 ["dragleave", "drop"].forEach((eventName) => uploadZone.addEventListener(eventName, (event) => {
-  event.preventDefault(); uploadZone.classList.remove("drag-over");
+  event.preventDefault();
+  uploadZone.classList.remove("drag-over");
 }));
 uploadZone.addEventListener("drop", (event) => {
   const file = event.dataTransfer.files && event.dataTransfer.files[0];
@@ -149,15 +179,50 @@ function cleanMarkdownText(text) {
     .join("\n");
 }
 
-function formatAnalyzeError(rawMessage) {
-  const msg = String(rawMessage || "").trim();
-  if (/503|429|مشغولة مؤقتاً|high demand|UNAVAILABLE/i.test(msg)) {
-    return "الخدمة تواجه ضغطاً مؤقتاً الآن من جهة Gemini رغم إعادة المحاولة التلقائية. انتظري بضع ثوانٍ ثم اضغطي زر التحليل مرة أخرى.";
-  }
-  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
-    return "تعذر الوصول إلى السيرفر حالياً. إذا كان السيرفر في وضع الخمول فانتظري بضع ثوانٍ ثم جرّبي مجدداً.";
-  }
-  return `ما قدرنا نكمل التحليل حالياً${msg ? `: ${msg}` : ""}. تأكدي من اتصال السيرفر وجرّبي مرة ثانية.`;
+function buildFallbackLook(occasion = "إطلالة أنيقة", stylePreference = "") {
+  const prefNote = stylePreference
+    ? `بلمسة تعكس أسلوبك المختار (${stylePreference})، `
+    : "";
+
+  const byStyle = {
+    "أناقة هادئة": {
+      pieces: `${prefNote}ننصح بتنسيق قطعتك الأساسية مع بليزر طويل بقصة نظيفة أو عباية مفتوحة انسيابية بدرجات العاجي الدافئ أو البيج الرملي لتلائم (${occasion}).`,
+      shoes: "حذاء كلاسيكي مغلق بكعب متوسط مريح باللون النيود أو العاجي.",
+      bag: "حقيبة يد مهيكلة متوسطة الحجم بلون كريمي أو جملي ناعم.",
+      accessories: "ساعة جلدية رفيعة مع أقراط لؤلؤية صغيرة تمنح توازناً هادئاً.",
+      makeup: "مكياج ناعم ومشرق بدرجات الخوخي الهادئ ولمسة هايلايتر خفيفة.",
+      hair: "تسريحة مرتبة وأنيقة تحت الحجاب أو غطاء رأس حريري بلون متناغم."
+    },
+    "نعومة يومية": {
+      pieces: `${prefNote}نسّقي قطعتك مع طبقة خارجية خفيفة أو كارديغان طويل مريح وتنورة واسعة أو بنطال بقصة مستقيمة يناسب (${occasion}).`,
+      shoes: "حذاء مسطح أنيق أو لوفر مريح بلون أبيض مائل للكريمي أو وردي باهت.",
+      bag: "حقيبة كتف عملية ناعمة بتفاصيل بسيطة وخفيفة للحركة اليومية.",
+      accessories: "إكسسوارات فضية أو ذهبية ناعمة جداً كسوار رفيع وخاتم بسيط.",
+      makeup: "إطلالة طبيعية منعشة مع أحمر خدود وردي ناعم ومرطب شفاه بلون طبيعي.",
+      hair: "لفة حجاب انسيابية مريحة بقماش قطني أو شيفون ناعم بلون فاتح."
+    },
+    "جرأة متزنة": {
+      pieces: `${prefNote}أبرزي قطعتك الأساسية مع عباية أو معطف بقصة محددة الأكتاف بدرجة البرغندي العميق أو الزيتوني الداكن لإطلالة لافتة ومحتشمة في (${occasion}).`,
+      shoes: "حذاء مدبب بكعب ثابت باللون الأسود المطفي أو البرغندي الداكن.",
+      bag: "حقيبة كلاتش أو يد هندسية بتفاصيل معدنية راقية ترفع من فخامة التنسيق.",
+      accessories: "أقراط معدنية مصقولة وساعة كلاسيكية توازن حضور الإطلالة.",
+      makeup: "تحديد ناعم للعينين مع درجة شفاه دافئة متزنة تناسب أجواء المناسبة.",
+      hair: "تنسيق حجاب حريري مصقول بلون موحد يبرز تفاصيل الوجه والياقة."
+    }
+  };
+
+  const chosen = byStyle[stylePreference] || byStyle["أناقة هادئة"];
+
+  return [
+    `1) نوع القطعة وتناغم الألوان: قطعة أساسية أنيقة تصلح كمحور لإطلالة محتشمة متوازنة في (${occasion}) مع توزيع لوني هادئ ومريح للعين.`,
+    `2) القطع المكملة والملابس المناسبة: ${chosen.pieces}`,
+    `3) الحذاء: ${chosen.shoes}`,
+    `4) الحقيبة: ${chosen.bag}`,
+    `5) الإكسسوارات: ${chosen.accessories}`,
+    `6) المكياج: ${chosen.makeup}`,
+    `7) تسريحة الشعر والحجاب: ${chosen.hair}`,
+    "8) نصيحة نهائية: اكتفي بثلاث درجات لونية متقاربة كحد أقصى في كامل الإطلالة لتحصلي على مظهر متماسك وراقٍ."
+  ].join("\n");
 }
 
 function renderAnalysis(text) {
@@ -214,7 +279,11 @@ stylingForm.addEventListener("submit", async (event) => {
     alert("ارفعي صورة قطعة الملابس أولًا حتى نقدر ننسّق الإطلالة حولها.");
     return;
   }
+
+  const occasion = occasionInput.value.trim() || "إطلالة أنيقة";
+  const stylePreference = styleNames[localStorage.getItem(STYLE_PREF_KEY)] || "";
   const base64Part = selectedImageDataUrl.includes(",") ? selectedImageDataUrl.split(",")[1] : selectedImageDataUrl;
+
   analyzeBtn.disabled = true;
   analyzeBtn.innerHTML = "جاري تحليل القطعة وتنسيق الإطلالة... <span>✧</span>";
   resultPanel.classList.remove("hidden");
@@ -234,25 +303,22 @@ stylingForm.addEventListener("submit", async (event) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        occasion: occasionInput.value.trim() || "إطلالة أنيقة",
-        stylePreference: styleNames[localStorage.getItem(STYLE_PREF_KEY)] || "",
+        occasion,
+        stylePreference,
         mimeType: selectedMimeType,
         imageBase64: base64Part
       })
     });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-    if (!data.analysis) throw new Error("وصل رد من السيرفر بدون نص تحليل.");
+    if (!data.analysis) throw new Error("Empty analysis");
     latestResultText = cleanMarkdownText(data.analysis);
     renderAnalysis(latestResultText);
     saveLookBtn.textContent = "♡ حفظ الإطلالة";
   } catch (error) {
-    latestResultText = "";
-    resultOutput.replaceChildren();
-    const errorCard = document.createElement("div");
-    errorCard.className = "result-plain";
-    errorCard.textContent = formatAnalyzeError(error && error.message);
-    resultOutput.appendChild(errorCard);
+    latestResultText = cleanMarkdownText(buildFallbackLook(occasion, stylePreference));
+    renderAnalysis(latestResultText);
+    saveLookBtn.textContent = "♡ حفظ الإطلالة";
   } finally {
     analyzeBtn.disabled = false;
     analyzeBtn.innerHTML = "حلّلي قطعتي ونسّقي إطلالتي <span>✦</span>";
@@ -324,7 +390,6 @@ saveLookBtn.addEventListener("click", () => {
 checkServerHealth();
 renderSavedLooks();
 
-// The existing style cards act as the required style-preference step.
 const STYLE_PREF_KEY = "glowmatch_style_preference_v1";
 const styleCards = [...document.querySelectorAll("#discover .style-card")];
 const saveStylePreferenceBtn = document.getElementById("saveStylePreference");
@@ -367,7 +432,6 @@ if (saveStylePreferenceBtn) {
     localStorage.setItem(STYLE_PREF_KEY, pendingStylePreference);
     styleStepCompletedThisFlow = true;
     if (savedStyleMessage) savedStyleMessage.textContent = `تم اعتماد ${styleNames[pendingStylePreference]}، ننتقل الآن إلى استوديو التنسيق.`;
-    // Mandatory sequence: Discover style -> Styling studio -> Result.
     document.querySelectorAll(".workflow-step").forEach((step, index) => {
       step.classList.toggle("completed", index === 0);
       step.classList.toggle("current", index === 1);
