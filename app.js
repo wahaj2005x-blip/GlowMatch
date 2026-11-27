@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:8080";
+const API_BASE = "https://glowmatch-xns9.onrender.com";
 const STORAGE_KEY = "glowmatch_saved_looks_v1";
 
 const navButtons = document.querySelectorAll(".nav-link");
@@ -69,7 +69,7 @@ async function checkServerHealth() {
     serverStatus.innerHTML = `<span class="status-dot"></span><span>${enabled ? "الاستوديو متصل وGemini جاهز لتحليل الصور." : "السيرفر متصل، لكن مفتاح Gemini غير مفعّل."}</span>`;
   } catch (error) {
     serverStatus.className = "status-banner status-offline";
-    serverStatus.innerHTML = '<span class="status-dot"></span><span>تعذر الاتصال بالسيرفر. تأكدي من تشغيل GlowMatchApiServer في NetBeans.</span>';
+    serverStatus.innerHTML = '<span class="status-dot"></span><span>تعذر الاتصال بالسيرفر حالياً. قد يكون السيرفر قيد التشغيل، حاولي مجدداً بعد لحظات.</span>';
   }
 }
 
@@ -155,7 +155,7 @@ function formatAnalyzeError(rawMessage) {
     return "الخدمة تواجه ضغطاً مؤقتاً الآن من جهة Gemini رغم إعادة المحاولة التلقائية. انتظري بضع ثوانٍ ثم اضغطي زر التحليل مرة أخرى.";
   }
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
-    return "تعذر الوصول إلى السيرفر المحلي. تأكدي أن GlowMatchApiServer يعمل في NetBeans ثم جرّبي مجدداً.";
+    return "تعذر الوصول إلى السيرفر حالياً. إذا كان السيرفر في وضع الخمول فانتظري بضع ثوانٍ ثم جرّبي مجدداً.";
   }
   return `ما قدرنا نكمل التحليل حالياً${msg ? `: ${msg}` : ""}. تأكدي من اتصال السيرفر وجرّبي مرة ثانية.`;
 }
@@ -376,4 +376,3 @@ if (saveStylePreferenceBtn) {
   });
 }
 paintStylePreference();
-
